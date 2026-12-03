@@ -10,6 +10,47 @@ import {
   walkInAction,
 } from "./actions";
 
+const isIOS = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+/**
+ * Link that opens a WhatsApp chat (optionally with the message typed in).
+ * `href` is a wa.me link. On iPhone, wa.me links opened from a home-screen web app land
+ * in an in-app browser instead of WhatsApp, so there we jump straight to the app with
+ * its own whatsapp:// scheme.
+ */
+function WaLink({
+  href,
+  className,
+  onOpen,
+  children,
+}: {
+  href: string;
+  className: string;
+  onOpen?: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <a
+      className={className}
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      onClick={(e) => {
+        onOpen?.();
+        if (!isIOS()) return;
+        e.preventDefault();
+        const u = new URL(href);
+        const text = u.searchParams.get("text");
+        window.location.href =
+          `whatsapp://send?phone=${u.pathname.replace(/\D/g, "")}` + (text ? `&text=${encodeURIComponent(text)}` : "");
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 export function LoginForm() {
   const [error, action, pending] = useActionState(loginAction, null);
   return (
@@ -49,22 +90,20 @@ export function AppointmentActions({
         </a>
       )}
       {reminder ? (
-        <a
+        <WaLink
           className={`chip ${reminder.sent ? "" : "wa"}`}
           href={reminder.href}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => {
+          onOpen={() => {
             if (!reminder.sent) start(() => remindedAction(id, reminder.body));
           }}
         >
           {reminder.sent ? "✓ תזכורת נשלחה" : "שליחת תזכורת"}
-        </a>
+        </WaLink>
       ) : (
         wa && (
-          <a className="chip" href={wa} target="_blank" rel="noreferrer">
+          <WaLink className="chip" href={wa}>
             וואטסאפ
-          </a>
+          </WaLink>
         )
       )}
       {status === "booked" && (
@@ -199,9 +238,9 @@ export function Outbox({ items }: { items: OutboxRow[] }) {
           </div>
           <p className="outbox-body">{m.body}</p>
           <div className="appt-actions">
-            <a className="chip wa" href={m.href} target="_blank" rel="noreferrer" onClick={() => mark(m.id, "sent")}>
+            <WaLink className="chip wa" href={m.href} onOpen={() => mark(m.id, "sent")}>
               שליחה בוואטסאפ · <span dir="ltr">{m.phoneDisplay}</span>
-            </a>
+            </WaLink>
             <button className="chip" onClick={() => mark(m.id, "skipped")}>
               דילוג
             </button>
