@@ -25,7 +25,9 @@ const providers: Record<string, Provider> = {
 };
 
 export function appUrl(): string {
-  return (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const url = process.env.APP_URL ?? (vercel ? `https://${vercel}` : "http://localhost:3000");
+  return url.replace(/\/$/, "");
 }
 
 export async function send(sql: Tx, m: Message): Promise<void> {
