@@ -171,3 +171,13 @@ a { color: var(--tonic); }
 .summary-bar strong { color: var(--ink); }
 details.walkin { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 4px 14px; margin-top: 16px; }
 details.walkin summary { font-weight: 700; padding: 10px 0; cursor: pointer; }
+
+/* Outbox: messages the barber sends from his own WhatsApp (NOTIFY_PROVIDER=wa_link) */
+.outbox { background: var(--brass-soft); border: 1.5px solid var(--brass); border-radius: var(--r-md); padding: 12px 14px; margin-bottom: 16px; }
+.outbox-title { font-family: var(--display); font-size: 20px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+.outbox-count { background: var(--brass); color: #fff; border-radius: 999px; font-size: 14px; padding: 1px 9px; font-family: var(--body); font-weight: 700; }
+.outbox-item { background: var(--paper); border-radius: var(--r-sm); padding: 10px 12px; margin-top: 8px; }
+.outbox-head { display: flex; align-items: center; gap: 8px; }
+.outbox-body { white-space: pre-line; color: var(--muted); font-size: 14px; margin: 4px 0 6px; max-height: 4.5em; overflow: hidden; }
+.chip.wa { background: #1f8f4e; color: #fff; border-color: #1f8f4e; }
+.outbox .flag { background: var(--tonic-soft); color: var(--tonic); }

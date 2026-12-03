@@ -50,6 +50,10 @@ npm run db:seed      # one barber, 4 services, Sun–Thu 9–13 & 14–20, Fri 8
 - **No payments** in the app until the owner says otherwise. Prices are display-only.
 - Every outbound message goes through `src/lib/notify.ts` and is logged in `notifications`.
   A failed send must never fail a booking.
+- `NOTIFY_PROVIDER=wa_link` (free, used in production for now): messages are logged as
+  `pending` and shown in the barber's outbox at the top of `/admin`; one tap opens his own
+  WhatsApp with the text filled in (wa.me) and marks it `sent`. Messages the customer
+  triggered and already saw on screen (`seenByCustomer`) are logged as `skipped`.
 
 ## Layout
 - `src/lib/availability.ts` — pure slot math (unit-tested)
@@ -61,7 +65,8 @@ npm run db:seed      # one barber, 4 services, Sun–Thu 9–13 & 14–20, Fri 8
 - `src/app/api/cron/daily` — reminders for tomorrow + expire waitlist (Bearer `CRON_SECRET`)
 
 ## Not done yet (next steps)
-- WhatsApp Cloud API provider in `notify.ts` (templates need Meta approval) + SMS fallback
+- WhatsApp Cloud API provider in `notify.ts` (templates need Meta approval) + SMS fallback;
+  switching is just `NOTIFY_PROVIDER=whatsapp` once built (wa_link is the free stopgap)
 - OTP verification of the phone number on first booking
 - Admin screens for services, working hours, time off, holidays, customer notes
 - Reminder reply buttons (confirm/cancel) via WhatsApp webhook

@@ -17,7 +17,7 @@ An app for the barber to manage customers, appointments and cancellations.
 - **No native app.** Web link (Instagram bio, WhatsApp, QR at the shop). No install, account or password; the phone number is the identity. The barber uses the same site as a PWA.
 - **Customer flow:** service → time → name + phone → done. Returning customers skip details (localStorage). Every message carries a personal link to cancel, reschedule or add to calendar.
 - **Waitlist:** customer picks a day + time window. A freed slot is messaged to all matching waiters at once; first tap wins (atomic), others get "already taken" and stay listed.
-- **Notifications:** WhatsApp Cloud API (pre-approved templates), SMS fallback. Currently a `console` provider.
+- **Notifications:** for now the free `wa_link` mode: messages queue in the barber's outbox on /admin and he sends each with one tap from his own WhatsApp. Later: WhatsApp Cloud API (about $0.005/message in Israel, about $10/mo), SMS fallback.
 - **Stack:** Next.js 15 (App Router, server actions), TypeScript, Postgres via `postgres`, plain SQL migrations, plain CSS. Deploy: Vercel + Neon (or Supabase), Vercel Cron for daily reminders.
 - **UI:** Hebrew, RTL, mobile-first. Bottle-green + brass palette, Secular One + Assistant via @fontsource, big slot "shop board".
 
@@ -25,13 +25,17 @@ An app for the barber to manage customers, appointments and cancellations.
 15-min slot step, 21 days horizon, 30 min minimum notice, no customer cancel within 60 min.
 Seed: 1 barber, 4 services, Sun–Thu 09–13 & 14–20, Fri 08:30–14, Sat closed.
 
+## Deployed (test, free plans)
+- https://barber-app-adire4800-3523.vercel.app (barber: /admin). Vercel Hobby + Neon free (Frankfurt). Every push to `main` deploys.
+- Migrations + seed run on each Vercel build (`vercel-build` script); both are idempotent.
+- Going live with real customers counts as commercial use: Vercel Pro ($20/mo) or a small VPS (~$5/mo).
+
 ## Roadmap (next)
-1. Test deploy to Vercel + Neon (create Neon via Vercel Storage so `DATABASE_URL` never goes through chat).
-2. WhatsApp Cloud API provider in `src/lib/notify.ts` + SMS fallback. Start Meta template approval early (takes days).
-3. Phone verification (OTP) on first booking.
-4. Admin screens: services, working hours, time off/holidays (Israeli holidays, short Fridays), customer notes.
-5. Reminder reply buttons (confirm/cancel) via WhatsApp webhook.
-6. Rate limiting on login and public actions; admin PIN 6+ digits.
+1. WhatsApp Cloud API provider in `src/lib/notify.ts` + SMS fallback. Start Meta template approval early (takes days).
+2. Phone verification (OTP) on first booking.
+3. Admin screens: services, working hours, time off/holidays (Israeli holidays, short Fridays), customer notes.
+4. Reminder reply buttons (confirm/cancel) via WhatsApp webhook.
+5. Rate limiting on login and public actions; admin PIN 6+ digits.
 
 ## Local setup (Linux/WSL)
 Known issues hit: port 5432 taken by a system Postgres, Node 18 too old (needs 22), `DATABASE_URL is not set` (fixed in a289757).

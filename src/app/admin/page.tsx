@@ -1,10 +1,11 @@
 import { isBarber } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { getAgenda, getSettings } from "@/lib/scheduling";
+import { getAgenda, getOutbox, getSettings } from "@/lib/scheduling";
+import { waLink } from "@/lib/notify";
 import { addDays, isLocalDate, localDateOf } from "@/lib/time";
 import { displayPhone } from "@/lib/phone";
 import { hhmm, longDate } from "@/lib/format";
-import { AppointmentActions, LoginForm, WalkInForm } from "./client";
+import { AppointmentActions, LoginForm, Outbox, WalkInForm } from "./client";
 
 export const dynamic = "force-dynamic";
 
@@ -32,12 +33,22 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const staff = await sql<{ id: number; name: string }[]>`
     SELECT id, name FROM staff WHERE active ORDER BY sort_order, id`;
 
+  const outbox = (await getOutbox(sql)).map((m) => ({
+    id: m.id,
+    kind: m.kind,
+    name: m.customer_name,
+    phoneDisplay: displayPhone(m.to_phone),
+    body: m.body,
+    href: waLink(m.to_phone, m.body),
+  }));
+
   const booked = agenda.filter((a) => a.status === "booked");
   const nextUp = date === today ? booked.find((a) => a.end > now) : undefined;
   const label = date === today ? "היום" : date === addDays(today, 1) ? "מחר" : longDate(`${date}T12:00:00Z`, tz);
 
   return (
     <main className="shell">
+      <Outbox items={outbox} />
       <div className="agenda-head">
         <a className="nav-btn" href={`/admin?date=${addDays(date, -1)}`} aria-label="היום הקודם">
           ›

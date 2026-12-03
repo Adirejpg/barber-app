@@ -283,7 +283,7 @@ export async function bookAppointment(
     if (e instanceof BookingError) throw e;
     mapDbError(e);
   }
-  await sendConfirmation(sql, appt.id);
+  await sendConfirmation(sql, appt.id, "התור נקבע!", { seenByCustomer: true });
   return appt;
 }
 
@@ -358,7 +358,7 @@ export async function cancelByToken(
       `אי אפשר לבטל פחות מ-${s.cancel_cutoff_min} דקות לפני התור. צרו קשר עם הספר.`,
     );
   }
-  return cancelAppointment(sql, appt, { notifyCustomer: true, now });
+  return cancelAppointment(sql, appt, { notifyCustomer: true, byCustomer: true, now });
 }
 
 /** Barber-side cancel; no cutoff. */
@@ -376,7 +376,7 @@ export async function cancelById(
 async function cancelAppointment(
   sql: Tx,
   appt: AppointmentView,
-  opts: { notifyCustomer: boolean; now?: Date },
+  opts: { notifyCustomer: boolean; byCustomer?: boolean; now?: Date },
 ): Promise<AppointmentView> {
   const updated = await sql`
     UPDATE appointments SET status = 'cancelled', cancelled_at = now()
@@ -390,6 +390,7 @@ async function cancelAppointment(
       toPhone: appt.phone,
       customerId: appt.customer_id,
       appointmentId: appt.id,
+      seenByCustomer: opts.byCustomer ?? false,
       body: `התור שלך ב${s.business_name} ל${formatHebrewDateTime(appt.start, s.time_zone)} בוטל.\nלקביעת תור חדש: ${appUrl()}`,
     });
   }
@@ -431,7 +432,7 @@ export async function rescheduleByToken(
     if (e instanceof BookingError) throw e;
     mapDbError(e);
   }
-  await sendConfirmation(sql, appt.id, "התור שלך עודכן");
+  await sendConfirmation(sql, appt.id, "התור שלך עודכן", { seenByCustomer: true });
   await offerFreedSlot(sql, { staffId: old.staff_id, start: old.start, end: old.end, now });
   return appt;
 }
@@ -547,6 +548,7 @@ export async function joinWaitlist(input: WaitlistInput, sql: Tx = defaultSql): 
   await send(sql, {
     kind: "waitlist_joined",
     toPhone: phone,
+    seenByCustomer: true,
     body: `נרשמת לרשימת ההמתנה ל${dateLabel} בין ${input.fromTime} ל-${input.toTime}. נשלח הודעה ברגע שמתפנה תור.\nלהסרה: ${appUrl()}/w/${token}`,
   });
   return { token };
@@ -671,7 +673,7 @@ export async function claimWaitlistOffer(
     if (e instanceof BookingError) throw e;
     mapDbError(e);
   }
-  await sendConfirmation(sql, appt.id);
+  await sendConfirmation(sql, appt.id, "התור נקבע!", { seenByCustomer: true });
   return appt;
 }
 
@@ -683,7 +685,12 @@ export async function leaveWaitlist(token: string, sql: Tx = defaultSql): Promis
 
 // ---------------------------------------------------------------- messages & cron
 
-async function sendConfirmation(sql: Tx, appointmentId: number, title = "התור נקבע!") {
+async function sendConfirmation(
+  sql: Tx,
+  appointmentId: number,
+  title = "התור נקבע!",
+  opts: { seenByCustomer?: boolean } = {},
+) {
   const a = await getAppointmentById(sql, appointmentId);
   if (!a?.phone) return;
   const s = await getSettings(sql);
@@ -692,6 +699,7 @@ async function sendConfirmation(sql: Tx, appointmentId: number, title = "התו�
     toPhone: a.phone,
     customerId: a.customer_id,
     appointmentId: a.id,
+    seenByCustomer: opts.seenByCustomer ?? false,
     body: `${title} ✂️\n${a.service_name} ב${s.business_name}, ${formatHebrewDateTime(a.start, s.time_zone)}.\nלשינוי או ביטול: ${appUrl()}/m/${a.manage_token}`,
   });
 }
@@ -726,4 +734,32 @@ export async function expireWaitlist(now = new Date(), sql: Tx = defaultSql): Pr
   const r = await sql`UPDATE waitlist_entries SET status = 'expired'
                       WHERE status = 'waiting' AND day < ${today} RETURNING id`;
   return r.length;
+}
+
+// ---------------------------------------------------------------- outbox (wa_link)
+
+export interface OutboxItem {
+  id: number;
+  kind: string;
+  to_phone: string;
+  body: string;
+  customer_name: string | null;
+  created_at: Date;
+}
+
+/** Messages waiting for the barber to send by hand. Older than 3 days is stale. */
+export async function getOutbox(sql: Tx = defaultSql): Promise<OutboxItem[]> {
+  return sql<OutboxItem[]>`
+    SELECT n.id, n.kind, n.to_phone, n.body, c.name AS customer_name, n.created_at
+    FROM notifications n LEFT JOIN customers c ON c.id = n.customer_id
+    WHERE n.status = 'pending' AND n.created_at > now() - interval '3 days'
+    ORDER BY n.created_at, n.id`;
+}
+
+export async function markNotification(
+  id: number,
+  status: "sent" | "skipped",
+  sql: Tx = defaultSql,
+): Promise<void> {
+  await sql`UPDATE notifications SET status = ${status} WHERE id = ${id} AND status = 'pending'`;
 }

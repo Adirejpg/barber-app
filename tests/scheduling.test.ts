@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BookingError,
   barberBook,
@@ -8,12 +8,15 @@ import {
   claimWaitlistOffer,
   getAgenda,
   getDaySlots,
+  getOutbox,
   getWaitlistEntry,
   joinWaitlist,
+  markNotification,
   rescheduleByToken,
   sendReminders,
   setAppointmentStatus,
 } from "@/lib/scheduling";
+import { waLink } from "@/lib/notify";
 import { MONDAY, NOW, SATURDAY, SUNDAY, at, beforeEach, hhmm, resetDb, sql, useDb, type Fixture } from "./helpers";
 
 useDb();
@@ -219,5 +222,56 @@ describe("barber tools", () => {
     await book(at(MONDAY, "15:00"), "0502222222");
     expect(await sendReminders(MONDAY)).toBe(2);
     expect(await sendReminders(MONDAY)).toBe(0);
+  });
+});
+
+describe("wa_link outbox (manual WhatsApp)", () => {
+  beforeEach(() => {
+    vi.stubEnv("NOTIFY_PROVIDER", "wa_link");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const statuses = async () =>
+    Object.fromEntries(
+      (await sql<{ kind: string; status: string }[]>`SELECT kind, status FROM notifications ORDER BY id`).map(
+        (r, i) => [`${i}:${r.kind}`, r.status],
+      ),
+    );
+
+  it("skips what the customer saw on screen, queues what the barber must send", async () => {
+    const a = await book(at(MONDAY, "10:00"), "0501111111"); // customer books: skipped
+    await joinWaitlist({ serviceId: fx.haircut, date: MONDAY, fromTime: "09:00", toTime: "11:00", name: "בני", phone: "0502222222" }); // skipped
+    await cancelByToken(a.manageToken, { now: NOW }); // customer cancels: skipped; offer to בני: pending
+    const b = await book(at(MONDAY, "15:00"), "0503333333");
+    await cancelById(b.id); // barber cancels: pending
+    await barberBook({ serviceId: fx.haircut, staffId: fx.barberId, start: at(MONDAY, "17:00"), name: "טל", phone: "0504444444" }); // pending
+    await sendReminders(MONDAY); // pending
+
+    expect(await statuses()).toEqual({
+      "0:confirmation": "skipped",
+      "1:waitlist_joined": "skipped",
+      "2:cancellation": "skipped",
+      "3:waitlist_offer": "pending",
+      "4:confirmation": "skipped",
+      "5:cancellation": "pending",
+      "6:confirmation": "pending",
+      "7:reminder": "pending",
+    });
+
+    const outbox = await getOutbox();
+    expect(outbox.map((m) => m.kind)).toEqual(["waitlist_offer", "cancellation", "confirmation", "reminder"]);
+    expect(outbox[0].customer_name).toBe("בני");
+
+    await markNotification(outbox[0].id, "sent");
+    await markNotification(outbox[1].id, "skipped");
+    expect((await getOutbox()).map((m) => m.kind)).toEqual(["confirmation", "reminder"]);
+  });
+
+  it("builds a wa.me link with the text filled in", () => {
+    expect(waLink("+972501234567", "שלום\nתור מחר")).toBe(
+      "https://wa.me/972501234567?text=%D7%A9%D7%9C%D7%95%D7%9D%0A%D7%AA%D7%95%D7%A8%20%D7%9E%D7%97%D7%A8",
+    );
   });
 });

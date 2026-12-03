@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
-import { cancelApptAction, loginAction, setStatusAction, walkInAction } from "./actions";
+import { useActionState, useState, useTransition } from "react";
+import { cancelApptAction, loginAction, markMessageAction, setStatusAction, walkInAction } from "./actions";
 
 export function LoginForm() {
   const [error, action, pending] = useActionState(loginAction, null);
@@ -132,5 +132,58 @@ export function WalkInForm({
         </button>
       </form>
     </details>
+  );
+}
+
+const KIND_LABEL: Record<string, string> = {
+  confirmation: "אישור תור",
+  reminder: "תזכורת למחר",
+  cancellation: "ביטול תור",
+  waitlist_offer: "התפנה תור",
+  waitlist_joined: "רשימת המתנה",
+};
+
+export interface OutboxRow {
+  id: number;
+  kind: string;
+  name: string | null;
+  phoneDisplay: string;
+  body: string;
+  href: string;
+}
+
+/** Messages waiting to be sent from the barber's own WhatsApp: one tap each. */
+export function Outbox({ items }: { items: OutboxRow[] }) {
+  const [gone, setGone] = useState<number[]>([]);
+  const [, start] = useTransition();
+  const visible = items.filter((m) => !gone.includes(m.id));
+  if (visible.length === 0) return null;
+  const mark = (id: number, status: "sent" | "skipped") => {
+    setGone((g) => [...g, id]);
+    start(() => markMessageAction(id, status));
+  };
+  return (
+    <section className="outbox" aria-labelledby="outbox-title">
+      <h2 id="outbox-title" className="outbox-title">
+        הודעות לשליחה <span className="outbox-count">{visible.length}</span>
+      </h2>
+      {visible.map((m) => (
+        <div key={m.id} className="outbox-item">
+          <div className="outbox-head">
+            <strong>{m.name ?? "לקוח"}</strong>
+            <span className="flag">{KIND_LABEL[m.kind] ?? m.kind}</span>
+          </div>
+          <p className="outbox-body">{m.body}</p>
+          <div className="appt-actions">
+            <a className="chip wa" href={m.href} target="_blank" rel="noreferrer" onClick={() => mark(m.id, "sent")}>
+              שליחה בוואטסאפ · <span dir="ltr">{m.phoneDisplay}</span>
+            </a>
+            <button className="chip" onClick={() => mark(m.id, "skipped")}>
+              דילוג
+            </button>
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }

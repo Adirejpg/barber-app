@@ -4,7 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { checkPin, requireBarber, startSession } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { BookingError, barberBook, cancelById, getSettings, setAppointmentStatus } from "@/lib/scheduling";
+import {
+  BookingError,
+  barberBook,
+  cancelById,
+  getSettings,
+  markNotification,
+  setAppointmentStatus,
+} from "@/lib/scheduling";
 import { isLocalDate, localToInstant } from "@/lib/time";
 
 export async function loginAction(_prev: string | null, form: FormData): Promise<string | null> {
@@ -56,4 +63,10 @@ export async function walkInAction(_prev: string | null, form: FormData): Promis
   }
   revalidatePath("/admin");
   return "ok";
+}
+
+export async function markMessageAction(id: number, status: "sent" | "skipped") {
+  await requireBarber();
+  await markNotification(id, status);
+  revalidatePath("/admin");
 }
