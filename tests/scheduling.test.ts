@@ -12,6 +12,8 @@ import {
   getWaitlistEntry,
   joinWaitlist,
   markNotification,
+  markReminded,
+  reminderText,
   rescheduleByToken,
   sendReminders,
   setAppointmentStatus,
@@ -273,5 +275,34 @@ describe("wa_link outbox (manual WhatsApp)", () => {
     expect(waLink("+972501234567", "שלום\nתור מחר")).toBe(
       "https://wa.me/972501234567?text=%D7%A9%D7%9C%D7%95%D7%9D%0A%D7%AA%D7%95%D7%A8%20%D7%9E%D7%97%D7%A8",
     );
+  });
+});
+
+describe("manual reminders", () => {
+  it("words the reminder relative to today and links to the booking", async () => {
+    const appt = await book(at(MONDAY, "10:00"));
+    const [a] = await getAgenda(sql, MONDAY);
+    const s = { business_name: "המספרה", time_zone: "Asia/Jerusalem" };
+    expect(reminderText(a, s, NOW)).toMatch(/^תזכורת: מחר יש לך תור בהמספרה, /);
+    expect(reminderText(a, s, at(MONDAY, "08:00"))).toMatch(/^תזכורת: היום יש לך תור/);
+    expect(reminderText(a, s, at("2026-12-04", "08:00"))).toMatch(/^תזכורת: יש לך תור/);
+    expect(reminderText(a, s, NOW)).toContain(`/m/${appt.manageToken}`);
+  });
+
+  it("a reminder sent by hand stops the evening run from sending another", async () => {
+    vi.stubEnv("NOTIFY_PROVIDER", "wa_link");
+    try {
+      const a = await book(at(MONDAY, "10:00"), "0501111111");
+      await book(at(MONDAY, "15:00"), "0502222222");
+      await markReminded(a.id, "תזכורת");
+      expect(await sendReminders(MONDAY)).toBe(1); // only the other customer
+      const rows = await sql`SELECT to_phone, status FROM notifications WHERE kind = 'reminder' ORDER BY id`;
+      expect(rows).toEqual([
+        { to_phone: "+972501111111", status: "sent" },
+        { to_phone: "+972502222222", status: "pending" },
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

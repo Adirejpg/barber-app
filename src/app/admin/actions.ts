@@ -10,6 +10,7 @@ import {
   cancelById,
   getSettings,
   markNotification,
+  markReminded,
   setAppointmentStatus,
 } from "@/lib/scheduling";
 import { isLocalDate, localToInstant } from "@/lib/time";
@@ -68,5 +69,11 @@ export async function walkInAction(_prev: string | null, form: FormData): Promis
 export async function markMessageAction(id: number, status: "sent" | "skipped") {
   await requireBarber();
   await markNotification(id, status);
+  revalidatePath("/admin");
+}
+
+export async function remindedAction(id: number, body: string) {
+  await requireBarber();
+  await markReminded(id, body);
   revalidatePath("/admin");
 }

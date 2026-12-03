@@ -1,7 +1,14 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { cancelApptAction, loginAction, markMessageAction, setStatusAction, walkInAction } from "./actions";
+import {
+  cancelApptAction,
+  loginAction,
+  markMessageAction,
+  remindedAction,
+  setStatusAction,
+  walkInAction,
+} from "./actions";
 
 export function LoginForm() {
   const [error, action, pending] = useActionState(loginAction, null);
@@ -24,10 +31,13 @@ export function AppointmentActions({
   id,
   status,
   phone,
+  reminder,
 }: {
   id: number;
   status: string;
   phone: string | null;
+  /** Ready reminder for an upcoming booking: the WhatsApp chip opens with it typed in. */
+  reminder?: { href: string; body: string; sent: boolean } | null;
 }) {
   const [pending, start] = useTransition();
   const wa = phone ? `https://wa.me/${phone.replace(/\D/g, "")}` : null;
@@ -38,10 +48,24 @@ export function AppointmentActions({
           חיוג
         </a>
       )}
-      {wa && (
-        <a className="chip" href={wa} target="_blank" rel="noreferrer">
-          וואטסאפ
+      {reminder ? (
+        <a
+          className={`chip ${reminder.sent ? "" : "wa"}`}
+          href={reminder.href}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => {
+            if (!reminder.sent) start(() => remindedAction(id, reminder.body));
+          }}
+        >
+          {reminder.sent ? "✓ תזכורת נשלחה" : "שליחת תזכורת"}
         </a>
+      ) : (
+        wa && (
+          <a className="chip" href={wa} target="_blank" rel="noreferrer">
+            וואטסאפ
+          </a>
+        )
       )}
       {status === "booked" && (
         <>

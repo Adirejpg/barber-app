@@ -54,6 +54,9 @@ npm run db:seed      # one barber, 4 services, Sun–Thu 9–13 & 14–20, Fri 8
   `pending` and shown in the barber's outbox at the top of `/admin`; one tap opens his own
   WhatsApp with the text filled in (wa.me) and marks it `sent`. Messages the customer
   triggered and already saw on screen (`seenByCustomer`) are logged as `skipped`.
+  Each upcoming booking on the agenda also has a "send reminder" chip that opens WhatsApp
+  with `reminderText()` typed in; tapping it calls `markReminded()` so the evening cron
+  won't queue a second reminder.
 
 ## Layout
 - `src/lib/availability.ts` — pure slot math (unit-tested)

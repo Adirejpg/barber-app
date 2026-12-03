@@ -1,6 +1,6 @@
 import { isBarber } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { getAgenda, getOutbox, getSettings } from "@/lib/scheduling";
+import { getAgenda, getOutbox, getSettings, reminderText } from "@/lib/scheduling";
 import { waLink } from "@/lib/notify";
 import { addDays, isLocalDate, localDateOf } from "@/lib/time";
 import { displayPhone } from "@/lib/phone";
@@ -40,6 +40,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     body: m.body,
     href: waLink(m.to_phone, m.body),
   }));
+
+  // Reminders already sent (by hand or the evening run): the chip shows a check instead.
+  const remindedIds = new Set(
+    (
+      await sql<{ appointment_id: number }[]>`
+        SELECT DISTINCT appointment_id FROM notifications
+        WHERE kind = 'reminder' AND status = 'sent'
+          AND appointment_id = ANY(${agenda.map((a) => a.id)})`
+    ).map((r) => r.appointment_id),
+  );
 
   const booked = agenda.filter((a) => a.status === "booked");
   const nextUp = date === today ? booked.find((a) => a.end > now) : undefined;
@@ -116,7 +126,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       )}
                     </div>
                     {a.notes && <div className="appt-note">{a.notes}</div>}
-                    <AppointmentActions id={a.id} status={a.status} phone={a.phone} />
+                    <AppointmentActions
+                      id={a.id}
+                      status={a.status}
+                      phone={a.phone}
+                      reminder={
+                        a.phone && a.status === "booked" && a.start > now
+                          ? {
+                              body: reminderText(a, s, now),
+                              href: waLink(a.phone, reminderText(a, s, now)),
+                              sent: remindedIds.has(a.id),
+                            }
+                          : null
+                      }
+                    />
                   </div>
                 </div>
               </div>

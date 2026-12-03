@@ -722,10 +722,42 @@ export async function sendReminders(date: LocalDate, sql: Tx = defaultSql): Prom
       toPhone: a.phone,
       customerId: a.customer_id,
       appointmentId: a.id,
-      body: `תזכורת: מחר יש לך תור ב${s.business_name}, ${formatHebrewDateTime(a.start, s.time_zone)} ✂️\nלא מגיע/ה? בטל/י כאן כדי לפנות את התור למישהו אחר: ${appUrl()}/m/${a.manage_token}`,
+      body: reminderText(a, s, localToInstant(addDays(date, -1), "12:00", s.time_zone)),
     });
   }
   return due.length;
+}
+
+/** The reminder message, worded "today"/"tomorrow" relative to `now`. */
+export function reminderText(
+  a: Pick<AppointmentView, "start" | "manage_token">,
+  s: Pick<Settings, "business_name" | "time_zone">,
+  now = new Date(),
+): string {
+  const day = localDateOf(a.start, s.time_zone);
+  const today = localDateOf(now, s.time_zone);
+  const when = day === today ? "היום " : day === addDays(today, 1) ? "מחר " : "";
+  return (
+    `תזכורת: ${when}יש לך תור ב${s.business_name}, ${formatHebrewDateTime(a.start, s.time_zone)} ✂️\n` +
+    `לא מגיע/ה? בטל/י כאן כדי לפנות את התור למישהו אחר: ${appUrl()}/m/${a.manage_token}`
+  );
+}
+
+/**
+ * The barber sent a reminder by hand (WhatsApp chip on the agenda).
+ * Logs it and stops the evening run from queueing a second one.
+ */
+export async function markReminded(id: number, body: string, sql: Tx = defaultSql): Promise<void> {
+  const [a] = await sql<{ customer_id: number | null; phone: string | null }[]>`
+    UPDATE appointments a SET reminder_sent_at = coalesce(a.reminder_sent_at, now())
+    FROM customers c
+    WHERE a.id = ${id} AND a.status = 'booked' AND c.id = a.customer_id
+    RETURNING a.customer_id, c.phone`;
+  if (!a?.phone) return;
+  await sql`UPDATE notifications SET status = 'sent'
+            WHERE appointment_id = ${id} AND kind = 'reminder' AND status = 'pending'`;
+  await sql`INSERT INTO notifications (customer_id, appointment_id, kind, channel, to_phone, body, status)
+            VALUES (${a.customer_id}, ${id}, 'reminder', 'wa_link', ${a.phone}, ${body}, 'sent')`;
 }
 
 export async function expireWaitlist(now = new Date(), sql: Tx = defaultSql): Promise<number> {
