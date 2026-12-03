@@ -195,10 +195,11 @@ export default function BookingFlow(props: {
             <div className="choice-list">
               {services.map((s) => (
                 <button key={s.id} className="choice" aria-pressed={false} onClick={() => pickService(s.id)}>
-                  <span className="choice-name">{s.name}</span>
-                  <span className="choice-meta">
-                    {s.duration_min} דק׳{s.price_display ? ` · ${s.price_display}` : ""}
+                  <span className="choice-main">
+                    <span className="choice-name">{s.name}</span>
+                    <span className="choice-meta">{s.duration_min} דק׳</span>
                   </span>
+                  {s.price_display && <span className="price">{s.price_display}</span>}
                 </button>
               ))}
             </div>
@@ -353,7 +354,7 @@ export default function BookingFlow(props: {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                 />
-                <p className="hint">נשלח לכאן אישור ותזכורת בוואטסאפ, עם קישור לשינוי או ביטול.</p>
+                <p className="hint">לכאן תגיע תזכורת בוואטסאפ לפני התור.</p>
               </div>
             </>
           )}

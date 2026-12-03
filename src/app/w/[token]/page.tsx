@@ -3,6 +3,7 @@ import { sql } from "@/lib/db";
 import { getSettings, getWaitlistEntry } from "@/lib/scheduling";
 import { hhmm, longDate } from "@/lib/format";
 import WaitlistActions from "./waitlist-actions";
+import ShopHeader from "../../shop-header";
 
 export const dynamic = "force-dynamic";
 
@@ -25,16 +26,16 @@ export default async function WaitlistPage({
 
   return (
     <main className="shell">
-      <header className="shop-header">
-        <h1 className="shop-name">{s.business_name}</h1>
-      </header>
+      <ShopHeader name={s.business_name} sub="רשימת המתנה" />
 
       {entry.status === "waiting" && offer ? (
         <>
           <p className="status-line good">התפנה תור! מי שלוחץ ראשון מקבל אותו.</p>
           <article className="ticket">
-            <div className="ticket-time">{hhmm(offer.start, tz)}</div>
-            <div className="ticket-date">{longDate(offer.start, tz)}</div>
+            <div className="ticket-head">
+              <div className="ticket-time">{hhmm(offer.start, tz)}</div>
+              <div className="ticket-date">{longDate(offer.start, tz)}</div>
+            </div>
             <dl>
               <dt>שירות</dt>
               <dd>{service?.name}</dd>
@@ -47,7 +48,9 @@ export default async function WaitlistPage({
       ) : entry.status === "waiting" ? (
         <>
           <article className="ticket">
-            <div className="ticket-date">רשימת המתנה ל{dayLabel}</div>
+            <div className="ticket-head">
+              <div className="ticket-date">רשימת המתנה ל{dayLabel}</div>
+            </div>
             <dl>
               <dt>בין השעות</dt>
               <dd dir="ltr" style={{ textAlign: "right" }}>

@@ -3,6 +3,7 @@ import { sql } from "@/lib/db";
 import { getAppointmentByToken, getSettings } from "@/lib/scheduling";
 import { hhmm, longDate } from "@/lib/format";
 import ManageActions from "./manage-actions";
+import ShopHeader from "../../shop-header";
 
 export const dynamic = "force-dynamic";
 
@@ -25,21 +26,25 @@ export default async function ManagePage({
 
   return (
     <main className="shell">
-      <header className="shop-header">
-        <h1 className="shop-name">{s.business_name}</h1>
-      </header>
+      <ShopHeader name={s.business_name} />
 
       {a.status === "booked" && isNew && (
-        <p className="status-line good pop" role="status">
-          התור נקבע. שלחנו לך אישור בוואטסאפ.
-        </p>
+        <div className="success pop" role="status">
+          <span className="success-check" aria-hidden="true">✓</span>
+          <div>
+            <strong>התור נקבע!</strong>
+            <p>שמרו את הדף או הוסיפו ליומן. מכאן אפשר לשנות או לבטל.</p>
+          </div>
+        </div>
       )}
       {a.status === "cancelled" && <p className="status-line bad">התור הזה בוטל.</p>}
       {a.status === "no_show" && <p className="status-line bad">התור הזה סומן כלא הגעה.</p>}
 
       <article className={`ticket ${a.status === "cancelled" ? "cancelled" : ""}`}>
-        <div className="ticket-time">{hhmm(a.start, tz)}</div>
-        <div className="ticket-date">{longDate(a.start, tz)}</div>
+        <div className="ticket-head">
+          <div className="ticket-time">{hhmm(a.start, tz)}</div>
+          <div className="ticket-date">{longDate(a.start, tz)}</div>
+        </div>
         <dl>
           <dt>שירות</dt>
           <dd>

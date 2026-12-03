@@ -2,6 +2,7 @@ import { sql } from "@/lib/db";
 import { getAppointmentByToken, getSettings } from "@/lib/scheduling";
 import { localDateOf } from "@/lib/time";
 import BookingFlow from "./booking-flow";
+import ShopHeader from "./shop-header";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +24,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
 
   return (
     <main className="shell">
-      <header className="shop-header">
-        <div>
-          <h1 className="shop-name">{settings.business_name}</h1>
-          <p className="shop-sub">{rescheduling ? "בחירת שעה חדשה לתור שלך" : "קביעת תור"}</p>
-        </div>
-      </header>
+      <ShopHeader
+        name={settings.business_name}
+        sub={rescheduling ? "בחירת שעה חדשה לתור שלך" : "קביעת תור בכמה שניות"}
+      />
       <BookingFlow
         services={services}
         staff={staff}

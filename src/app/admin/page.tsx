@@ -5,6 +5,7 @@ import { waLink } from "@/lib/notify";
 import { addDays, isLocalDate, localDateOf } from "@/lib/time";
 import { displayPhone } from "@/lib/phone";
 import { hhmm, longDate } from "@/lib/format";
+import ShopHeader from "../shop-header";
 import { AppointmentActions, LoginForm, Outbox, WalkInForm } from "./client";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +14,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (!(await isBarber())) {
     return (
       <main className="shell">
-        <header className="shop-header">
-          <h1 className="shop-name">כניסה לספר</h1>
-        </header>
+        <ShopHeader name="כניסה לספר" sub="ניהול התורים שלך" />
         <LoginForm />
       </main>
     );
@@ -99,6 +98,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <div className="appt-end">{hhmm(a.end, tz)}</div>
                   </div>
                   <div>
+                    {a.id === nextUp?.id && <div className="next-label">הבא בתור</div>}
                     <div className="appt-name">
                       {a.customer_name}
                       {a.no_show_count > 0 && <span className="flag">{a.no_show_count} לא הגיע</span>}
